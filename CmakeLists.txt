@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
+
+project(maxwell_equal_modeling
+    VERSION 0.1.0
+    DESCRIPTION "Solver for Maxwell's equations"
+    LANGUAGES CXX
+)
+
+# ==================== ЯЗЫК ====================
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Тип сборки по умолчанию для одноконфигурационных генераторов (Ninja, Makefiles)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+# ==================== ПРЕДУПРЕЖДЕНИЯ ====================
+set(MAXWELL_WARNINGS
+    $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra -Wpedantic>
+    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+)
+
+# ==================== ЦЕЛИ ====================
+add_executable(maxwell_app
+    src/main.cpp
+)
+
+target_include_directories(maxwell_app PRIVATE include)
+target_compile_options(maxwell_app PRIVATE ${MAXWELL_WARNINGS})
