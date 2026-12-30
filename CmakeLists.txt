@@ -1,10 +1,12 @@
 cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
 
 project(maxwell_equal_modeling
-    VERSION 0.2.0
+    VERSION 0.3.0
     DESCRIPTION "Numerical solvers for Maxwell, wave and eikonal equations"
     LANGUAGES CXX
 )
+
+option(MAXWELL_BUILD_VIEWER "Build the interactive OpenGL viewer" ON)
 
 # ==================== ЯЗЫК ====================
 set(CMAKE_CXX_STANDARD 23)
@@ -48,6 +50,53 @@ add_executable(maxwell_app src/main.cpp)
 target_link_libraries(maxwell_app PRIVATE maxwell_core)
 target_compile_options(maxwell_app PRIVATE ${MAXWELL_WARNINGS})
 
+# ==================== ВИЗУАЛИЗАЦИЯ (OpenGL) ====================
+if(MAXWELL_BUILD_VIEWER)
+    find_package(OpenGL REQUIRED)
+
+    find_package(glfw3 3.3 QUIET)
+    if(TARGET glfw)
+        set(MAXWELL_GLFW_TARGET glfw)
+    elseif(TARGET glfw3::glfw)
+        set(MAXWELL_GLFW_TARGET glfw3::glfw)
+    else()
+        message(STATUS "GLFW not found; fetching GLFW 3.4 with FetchContent")
+        include(FetchContent)
+        set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+        set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+        if(UNIX AND NOT APPLE)
+            set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
+        endif()
+        FetchContent_Declare(glfw
+            GIT_REPOSITORY https://github.com/glfw/glfw.git
+            GIT_TAG 3.4
+            GIT_SHALLOW TRUE
+        )
+        FetchContent_MakeAvailable(glfw)
+        set(MAXWELL_GLFW_TARGET glfw)
+    endif()
+
+    add_library(maxwell_viz STATIC
+        src/viz/camera.cpp
+        src/viz/gl.cpp
+        src/viz/viewer_options.cpp
+        src/viz/renderer.cpp
+        src/viz/viewer.cpp
+    )
+    target_include_directories(maxwell_viz PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(maxwell_viz
+        PUBLIC maxwell_core
+        PRIVATE ${MAXWELL_GLFW_TARGET} OpenGL::GL
+    )
+    target_compile_options(maxwell_viz PRIVATE ${MAXWELL_WARNINGS})
+
+    add_executable(maxwell_viewer src/viewer_main.cpp)
+    target_link_libraries(maxwell_viewer PRIVATE maxwell_viz)
+    target_compile_options(maxwell_viewer PRIVATE ${MAXWELL_WARNINGS})
+endif()
+
 # ==================== ТЕСТЫ ====================
 include(CTest)
 if(BUILD_TESTING)
@@ -60,5 +109,9 @@ if(BUILD_TESTING)
     )
     target_link_libraries(maxwell_tests PRIVATE maxwell_core)
     target_compile_options(maxwell_tests PRIVATE ${MAXWELL_WARNINGS})
+    if(MAXWELL_BUILD_VIEWER)
+        target_sources(maxwell_tests PRIVATE tests/test_viz.cpp)
+        target_link_libraries(maxwell_tests PRIVATE maxwell_viz)
+    endif()
     add_test(NAME maxwell_tests COMMAND maxwell_tests)
 endif()
