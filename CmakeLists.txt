@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
 
 project(maxwell_equal_modeling
-    VERSION 0.1.0
-    DESCRIPTION "Solver for Maxwell's equations"
+    VERSION 0.2.0
+    DESCRIPTION "Numerical solvers for Maxwell, wave and eikonal equations"
     LANGUAGES CXX
 )
 
@@ -22,10 +22,43 @@ set(MAXWELL_WARNINGS
     $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
 )
 
-# ==================== ЦЕЛИ ====================
-add_executable(maxwell_app
-    src/main.cpp
+# ==================== БИБЛИОТЕКА ЯДРА ====================
+set(MAXWELL_CORE_SOURCES
+    src/types/field.cpp
+    src/types/material.cpp
+    src/grid/structured_grid.cpp
+    src/fdm/central.cpp
+    src/fdm/boundary_ops.cpp
+    src/io/binary_io.cpp
+    src/config/config.cpp
+    src/config/problem_config.cpp
+    src/solver/initial_field.cpp
+    src/solver/solver_factory.cpp
+    src/solvers/wave_solver.cpp
+    src/solvers/maxwell_solver.cpp
+    src/solvers/eikonal_solver.cpp
 )
 
-target_include_directories(maxwell_app PRIVATE include)
+add_library(maxwell_core STATIC ${MAXWELL_CORE_SOURCES})
+target_include_directories(maxwell_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_options(maxwell_core PRIVATE ${MAXWELL_WARNINGS})
+
+# ==================== ПРИЛОЖЕНИЕ ====================
+add_executable(maxwell_app src/main.cpp)
+target_link_libraries(maxwell_app PRIVATE maxwell_core)
 target_compile_options(maxwell_app PRIVATE ${MAXWELL_WARNINGS})
+
+# ==================== ТЕСТЫ ====================
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(maxwell_tests
+        tests/test_main.cpp
+        tests/test_types_grid.cpp
+        tests/test_fdm.cpp
+        tests/test_io_config.cpp
+        tests/test_solvers.cpp
+    )
+    target_link_libraries(maxwell_tests PRIVATE maxwell_core)
+    target_compile_options(maxwell_tests PRIVATE ${MAXWELL_WARNINGS})
+    add_test(NAME maxwell_tests COMMAND maxwell_tests)
+endif()
